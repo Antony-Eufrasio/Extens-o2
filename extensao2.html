@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Protótipo - Sistema de Evasão</title>
+    <style>
+        /* RESET E ESTILOS GERAIS */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f0f2f5; color: #333; }
+        
+        /* CONTROLE DE VISUALIZAÇÃO (PARA O USUÁRIO ALTERNAR AS TELAS) */
+        #controls {
+            position: fixed; top: 0; left: 0; width: 100%; background: #333; color: white;
+            padding: 10px; text-align: center; z-index: 9999;
+        }
+        #controls button {
+            padding: 8px 15px; margin: 0 10px; cursor: pointer; background: #555; color: white; border: none; border-radius: 4px;
+        }
+        #controls button:hover { background: #777; }
+        
+        /* Ocultar as telas por padrão, exceto a ativa */
+        .screen { display: none; min-height: 100vh; padding-top: 50px; }
+        .screen.active { display: flex; }
+
+        /* --- TELA 1: LOGIN --- */
+        #screen-login {
+            background: linear-gradient(135deg, #1a365d 0%, #2b6cb0 100%);
+            align-items: center; justify-content: center;
+        }
+        .login-card {
+            background: white; padding: 40px; border-radius: 8px; width: 400px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2); text-align: center;
+        }
+        .login-logo {
+            width: 80px; height: 80px; background: #2b6cb0; border-radius: 50%; margin: 0 auto 20px;
+            display: flex; align-items: center; justify-content: center; color: white; font-size: 32px; font-weight: bold;
+        }
+        .login-title { margin-bottom: 20px; color: #1a365d; }
+        .input-group { margin-bottom: 15px; text-align: left; }
+        .input-group label { display: block; margin-bottom: 5px; font-size: 14px; color: #666; }
+        .input-group input {
+            width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 4px; outline: none;
+        }
+        .btn-login {
+            width: 100%; padding: 12px; background: #2b6cb0; color: white; border: none;
+            border-radius: 4px; font-size: 16px; cursor: pointer; transition: 0.3s;
+        }
+        .btn-login:hover { background: #1a365d; }
+        .login-footer { margin-top: 15px; font-size: 13px; color: #666; }
+        .login-footer a { color: #2b6cb0; text-decoration: none; }
+
+        /* --- LAYOUT GERAL (SIDEBAR + CONTEUDO) --- */
+        .app-container { display: flex; width: 100%; height: 100vh; overflow: hidden; }
+        
+        /* SIDEBAR (Estilo SIGAA) */
+        .sidebar {
+            width: 250px; background: #e2e8f0; border-right: 1px solid #cbd5e0;
+            display: flex; flex-direction: column;
+        }
+        .sidebar-header {
+            background: #2b6cb0; color: white; padding: 15px; font-weight: bold; font-size: 18px;
+        }
+        .sidebar-menu { list-style: none; margin-top: 10px; }
+        .sidebar-menu li { border-bottom: 1px solid #cbd5e0; }
+        .sidebar-menu a {
+            display: block; padding: 12px 15px; color: #2d3748; text-decoration: none; font-size: 14px;
+        }
+        .sidebar-menu a:hover, .sidebar-menu a.active {
+            background: #bee3f8; color: #1a365d; font-weight: bold; border-left: 4px solid #2b6cb0;
+        }
+
+        /* CONTEÚDO PRINCIPAL */
+        .main-content { flex: 1; padding: 20px; overflow-y: auto; background: white; }
+        .page-header {
+            border-bottom: 2px solid #2b6cb0; padding-bottom: 10px; margin-bottom: 20px; color: #1a365d;
+        }
+        
+        /* --- TELA 2: DASHBOARD --- */
+        .kpi-container { display: flex; gap: 20px; margin-bottom: 30px; }
+        .kpi-card {
+            flex: 1; background: white; padding: 20px; border-radius: 6px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1); border-left: 5px solid #ccc;
+        }
+        .kpi-card.blue { border-left-color: #3182ce; }
+        .kpi-card.green { border-left-color: #38a169; }
+        .kpi-card.red { border-left-color: #e53e3e; }
+        
+        .kpi-title { font-size: 12px; text-transform: uppercase; color: #718096; margin-bottom: 5px; }
+        .kpi-value { font-size: 28px; font-weight: bold; color: #2d3748; }
+
+        .charts-wrapper { display: flex; gap: 20px; }
+        .chart-box {
+            flex: 1; background: white; padding: 20px; border-radius: 6px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .chart-title { margin-bottom: 15px; font-weight: bold; color: #4a5568; }
+
+        /* Gráfico de Pizza (CSS Puro) */
+        .pie-chart {
+            width: 200px; height: 200px; border-radius: 50%; margin: 0 auto;
+            background: conic-gradient(
+                #e53e3e 0% 15%,   /* Vermelho - Risco Alto */
+                #ecc94b 15% 40%,  /* Amarelo - Atenção */
+                #38a169 40% 100%  /* Verde - Seguro */
+            );
+            position: relative;
+        }
+        .pie-legend { display: flex; justify-content: center; gap: 15px; margin-top: 15px; font-size: 12px; }
+        .legend-item span { display: inline-block; width: 10px; height: 10px; margin-right: 5px; }
+
+        /* Gráfico de Barras (CSS Puro) */
+        .bar-chart { display: flex; align-items: flex-end; justify-content: space-around; height: 200px; padding-bottom: 10px; border-bottom: 1px solid #ccc; }
+        .bar { width: 40px; background: #3182ce; text-align: center; color: white; font-size: 12px; border-radius: 4px 4px 0 0; position: relative; }
+        .bar span { position: absolute; top: -20px; left: 0; width: 100%; color: #333; }
+        .bar-label { text-align: center; margin-top: 5px; font-size: 11px; }
+
+        /* --- TELA 3: RELATÓRIO (SEMÁFORO) --- */
+        .toolbar { display: flex; justify-content: space-between; margin-bottom: 15px; }
+        .btn-action {
+            padding: 8px 15px; background: #e2e8f0; border: 1px solid #cbd5e0; border-radius: 4px; cursor: pointer;
+        }
+        .btn-primary { background: #2b6cb0; color: white; border-color: #2b6cb0; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { background: #edf2f7; text-align: left; padding: 12px; border-bottom: 2px solid #cbd5e0; color: #4a5568; }
+        td { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+        tr:hover { background: #f7fafc; }
+
+        /* O Semáforo */
+        .status-badge {
+            display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: bold;
+        }
+        .status-danger { background: #fed7d7; color: #c53030; } /* Vermelho */
+        .status-warning { background: #fefcbf; color: #b7791f; } /* Amarelo */
+        .status-success { background: #c6f6d5; color: #2f855a; } /* Verde */
+
+    </style>
+</head>
+<body>
+
+    <!-- CONTROLES PARA VOCÊ ALTERNAR AS TELAS PARA TIRAR PRINT -->
+    <div id="controls">
+        <span style="margin-right: 20px;">CONTROLE DO PROTÓTIPO:</span>
+        <button onclick="showScreen('login')">1. Tela Login</button>
+        <button onclick="showScreen('dashboard')">2. Dashboard</button>
+        <button onclick="showScreen('report')">3. Relatório (Semáforo)</button>
+    </div>
+
+    <!-- TELA 1: LOGIN -->
+    <div id="screen-login" class="screen active">
+        <div class="login-card">
+            <div class="login-logo">IF</div>
+            <h2 class="login-title">Sistema de Monitoramento</h2>
+            <div class="input-group">
+                <label>Usuário / Matrícula</label>
+                <input type="text" placeholder="Digite seu usuário">
+            </div>
+            <div class="input-group">
+                <label>Senha</label>
+                <input type="password" placeholder="Digite sua senha">
+            </div>
+            <button class="btn-login" onclick="showScreen('dashboard')">Entrar</button>
+            <div class="login-footer">
+                <a href="#">Esqueci minha senha</a> | <a href="#">Primeiro acesso</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- TELA 2: DASHBOARD -->
+    <div id="screen-dashboard" class="screen">
+        <div class="app-container">
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <div class="sidebar-header">SIGAA - Extensão</div>
+                <ul class="sidebar-menu">
+                    <li><a href="#" onclick="showScreen('dashboard')" class="active">Dashboard</a></li>
+                    <li><a href="#" onclick="showScreen('report')">Relatórios de Evasão</a></li>
+                    <li><a href="#">Minhas Turmas</a></li>
+                    <li><a href="#">Importar Frequência</a></li>
+                    <li><a href="#">Configurações</a></li>
+                    <li><a href="#" onclick="showScreen('login')">Sair</a></li>
+                </ul>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="main-content">
+                <h2 class="page-header">Dashboard Gerencial - Visão Geral</h2>
+                
+                <!-- KPIs -->
+                <div class="kpi-container">
+                    <div class="kpi-card blue">
+                        <div class="kpi-title">Total de Ingressantes</div>
+                        <div class="kpi-value">120</div>
+                    </div>
+                    <div class="kpi-card red">
+                        <div class="kpi-title">Risco Alto (Evasão)</div>
+                        <div class="kpi-value">18</div>
+                    </div>
+                    <div class="kpi-card green">
+                        <div class="kpi-title">Situação Regular</div>
+                        <div class="kpi-value">85</div>
+                    </div>
+                </div>
+
+                <!-- Gráficos -->
+                <div class="charts-wrapper">
+                    <!-- Gráfico Pizza -->
+                    <div class="chart-box">
+                        <div class="chart-title">Distribuição de Risco (%)</div>
+                        <div class="pie-chart"></div>
+                        <div class="pie-legend">
+                            <div class="legend-item"><span style="background:#e53e3e"></span>Alto</div>
+                            <div class="legend-item"><span style="background:#ecc94b"></span>Médio</div>
+                            <div class="legend-item"><span style="background:#38a169"></span>Baixo</div>
+                        </div>
+                    </div>
+
+                    <!-- Gráfico Barras -->
+                    <div class="chart-box">
+                        <div class="chart-title">Faltas por Mês (Média)</div>
+                        <div class="bar-chart">
+                            <div style="text-align:center">
+                                <div class="bar" style="height: 40px; background:#4299e1;"><span>10%</span></div>
+                                <div class="bar-label">Fev</div>
+                            </div>
+                            <div style="text-align:center">
+                                <div class="bar" style="height: 60px; background:#4299e1;"><span>15%</span></div>
+                                <div class="bar-label">Mar</div>
+                            </div>
+                            <div style="text-align:center">
+                                <div class="bar" style="height: 120px; background:#e53e3e;"><span>35%</span></div>
+                                <div class="bar-label">Abr</div>
+                            </div>
+                            <div style="text-align:center">
+                                <div class="bar" style="height: 90px; background:#ecc94b;"><span>25%</span></div>
+                                <div class="bar-label">Mai</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- TELA 3: RELATÓRIO -->
+    <div id="screen-report" class="screen">
+        <div class="app-container">
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <div class="sidebar-header">SIGAA - Extensão</div>
+                <ul class="sidebar-menu">
+                    <li><a href="#" onclick="showScreen('dashboard')">Dashboard</a></li>
+                    <li><a href="#" onclick="showScreen('report')" class="active">Relatórios de Evasão</a></li>
+                    <li><a href="#">Minhas Turmas</a></li>
+                    <li><a href="#">Importar Frequência</a></li>
+                    <li><a href="#">Configurações</a></li>
+                    <li><a href="#" onclick="showScreen('login')">Sair</a></li>
+                </ul>
+            </aside>
+
+            <!-- Main Content -->
+            <main class="main-content">
+                <h2 class="page-header">Relatório Analítico de Frequência - BSI 2025.1</h2>
+                
+                <div class="toolbar">
+                    <div>
+                        <input type="text" placeholder="Buscar aluno..." style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                        <select style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                            <option>Todos os Status</option>
+                            <option>Risco Alto</option>
+                            <option>Atenção</option>
+                        </select>
+                    </div>
+                    <div>
+                        <button class="btn-action">Exportar PDF</button>
+                        <button class="btn-action btn-primary">Enviar Alerta</button>
+                    </div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Matrícula</th>
+                            <th>Nome do Aluno</th>
+                            <th>Curso</th>
+                            <th>Frequência Global</th>
+                            <th>Status (Risco)</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>20251001</td>
+                            <td>João da Silva</td>
+                            <td>Sist. Informação</td>
+                            <td><strong>95%</strong></td>
+                            <td><span class="status-badge status-success">Baixo Risco</span></td>
+                            <td><button class="btn-action">Ver Detalhes</button></td>
+                        </tr>
+                        <tr>
+                            <td>20251004</td>
+                            <td>Carlos Eduardo</td>
+                            <td>Sist. Informação</td>
+                            <td><strong>68%</strong></td>
+                            <td><span class="status-badge status-danger">Risco Alto</span></td>
+                            <td><button class="btn-action btn-primary">Alertar</button></td>
+                        </tr>
+                        <tr>
+                            <td>20251008</td>
+                            <td>Ana Maria Souza</td>
+                            <td>Sist. Informação</td>
+                            <td><strong>82%</strong></td>
+                            <td><span class="status-badge status-warning">Atenção</span></td>
+                            <td><button class="btn-action">Ver Detalhes</button></td>
+                        </tr>
+                        <tr>
+                            <td>20251012</td>
+                            <td>Fernanda Lima</td>
+                            <td>Sist. Informação</td>
+                            <td><strong>74%</strong></td>
+                            <td><span class="status-badge status-danger">Risco Alto</span></td>
+                            <td><button class="btn-action btn-primary">Alertar</button></td>
+                        </tr>
+                        <tr>
+                            <td>20251015</td>
+                            <td>Pedro Santos</td>
+                            <td>Sist. Informação</td>
+                            <td><strong>89%</strong></td>
+                            <td><span class="status-badge status-warning">Atenção</span></td>
+                            <td><button class="btn-action">Ver Detalhes</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        function showScreen(screenId) {
+            // Esconde todas as telas
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            // Mostra a tela selecionada
+            document.getElementById('screen-' + screenId).classList.add('active');
+        }
+    </script>
+</body>
+</html>
